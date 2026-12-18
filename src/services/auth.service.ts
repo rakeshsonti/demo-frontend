@@ -15,16 +15,31 @@ async function post(path: string, body?: object): Promise<void> {
   }
 }
 
+let refreshing: Promise<boolean> | null = null;
+
+// Parallel callers share one refresh, because each refresh token works only once.
+function refresh(): Promise<boolean> {
+  refreshing ??= fetch(`${BASE}/auth/refresh`, { method: "POST", credentials: "include" })
+    .then((res) => res.ok)
+    .finally(() => { refreshing = null; });
+  return refreshing;
+}
+
+// Use this for every protected request.
+async function authFetch(path: string): Promise<Response> {
+  const send = () => fetch(BASE + path, { credentials: "include" });
+  const res = await send();
+  return res.status === 401 && (await refresh()) ? send() : res;
+}
+
 export const authService = {
   async getProfile(): Promise<UserProfile | null> {
-    const res = await fetch(`${BASE}/profile`, { credentials: "include" });
+    const res = await authFetch("/profile");
     return res.ok ? ((await res.json()) as ProfileResponse).user : null;
   },
   login: (email: string, password: string) => post("/auth/login", { email, password }),
   register: (name: string, email: string, password: string) =>
     post("/auth/register", { name, email, password }),
-  logout: () => post("/logout"),
-  startOAuth: () => {
-    window.location.href = `${BASE}/auth/login`;
-  },
+  logout: () => post("/auth/logout"),
+  startOAuth: () => { window.location.href = `${BASE}/auth/login`; },
 };
