@@ -1,9 +1,11 @@
 import { ref } from "vue";
+import { authService, type EmailStatus } from "../services/auth.service";
 import type { UserProfile } from "../types/auth";
-import { authService } from "../services/auth.service";
+
 const user = ref<UserProfile | null>(null);
 const loading = ref(true);
 const error = ref<string | null>(null);
+const emailStatus = ref<EmailStatus | "idle">("idle");
 
 export function useAuth() {
   async function fetchProfile() {
@@ -30,12 +32,26 @@ export function useAuth() {
     }
   }
 
+  // Poll every 2 seconds until the welcome email job is finished (max about 30 seconds).
+  async function trackWelcomeEmail() {
+    emailStatus.value = "pending";
+    for (let i = 0; i < 15 && user.value; i++) {
+      try {
+        emailStatus.value = await authService.getWelcomeEmailStatus();
+      } catch {
+        emailStatus.value = "failed";
+      }
+      if (emailStatus.value !== "pending") return;
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+  }
+
   const login = (email: string, password: string) =>
     run(async () => { await authService.login(email, password); await fetchProfile(); });
   const register = (name: string, email: string, password: string) =>
-    run(async () => { await authService.register(name, email, password); await fetchProfile(); });
+    run(async () => { await authService.register(name, email, password); await fetchProfile(); void trackWelcomeEmail(); });
   const logout = () =>
-    run(async () => { await authService.logout(); user.value = null; });
+    run(async () => { await authService.logout(); user.value = null; emailStatus.value = "idle"; });
 
-  return { user, loading, error, fetchProfile, login, register, logout, loginWithOAuth: authService.startOAuth };
+  return { user, loading, error, emailStatus, fetchProfile, login, register, logout, loginWithOAuth: authService.startOAuth };
 }

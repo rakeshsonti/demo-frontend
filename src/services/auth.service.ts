@@ -1,5 +1,7 @@
 import type { ProfileResponse, UserProfile } from "../types/auth";
 
+export type EmailStatus = "pending" | "completed" | "failed" | "not_found";
+
 const BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:3000";
 
 async function post(path: string, body?: object): Promise<void> {
@@ -36,6 +38,11 @@ export const authService = {
   async getProfile(): Promise<UserProfile | null> {
     const res = await authFetch("/profile");
     return res.ok ? ((await res.json()) as ProfileResponse).user : null;
+  },
+  async getWelcomeEmailStatus(): Promise<EmailStatus> {
+    const res = await authFetch("/jobs/welcome-email");
+    if (!res.ok) throw new Error("Could not read email status");
+    return ((await res.json()) as { state: EmailStatus }).state;
   },
   login: (email: string, password: string) => post("/auth/login", { email, password }),
   register: (name: string, email: string, password: string) =>

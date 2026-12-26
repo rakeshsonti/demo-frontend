@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import { useAuth } from "./composables/useAuth";
 
-const { user, loading, error, fetchProfile, login, register, logout, loginWithOAuth } = useAuth();
+const { user, loading, error, emailStatus, fetchProfile, login, register, logout, loginWithOAuth } = useAuth();
 const showRawPayload = ref<boolean>(false);
 
 const avatarUrl = computed<string | undefined>(
@@ -62,6 +62,9 @@ onMounted(() => {
             <h1>{{ displayName }}</h1>
             <p v-if="user.email" class="email">{{ user.email }}</p>
             <span class="badge">{{ user.authProvider === "jwt" ? "Signed in with email" : "Signed in with GitHub" }}</span>
+            <p v-if="emailStatus !== 'idle' && emailStatus !== 'not_found'" class="email-status" role="status">
+              {{ emailStatus === "pending" ? "Sending your welcome email..." : emailStatus === "completed" ? "Welcome email sent" : "Welcome email failed" }}
+            </p>
           </div>
         </div>
 
@@ -184,6 +187,7 @@ onMounted(() => {
   font-size: 0.9rem;
 }
 
+.email-status { margin: 0.5rem 0 0; font-size: 0.85rem; color: #475569; }
 .badge {
   display: inline-block;
   background: #ecfdf5;
